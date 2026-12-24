@@ -1,0 +1,9 @@
+Package: org.ipad2whisper.voice
+Name: iPadVoice9
+Depends: mobilesubstrate, firmware (>= 9.0)
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Local Whisper voice dictation assistant for iPad 2 (iOS 9.3.5)
+Maintainer: ipad2-whisper
+Author: ipad2-whisper
+Section: Tweaks

@@ -1,0 +1,6 @@
+{
+  "stt_url": "http://192.168.1.10:8000/v1/audio/transcriptions",
+  "model": "Systran/faster-whisper-base",
+  "language": "pt",
+  "max_record_seconds": 60
+}

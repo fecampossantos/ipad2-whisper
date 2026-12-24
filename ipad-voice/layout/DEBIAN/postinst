@@ -1,0 +1,7 @@
+#!/bin/sh
+chown root:wheel /Library/LaunchDaemons/org.ipad2whisper.voiced.plist 2>/dev/null || true
+chmod 644 /Library/LaunchDaemons/org.ipad2whisper.voiced.plist 2>/dev/null || true
+chmod 666 /var/mobile/Library/Preferences/org.ipad2whisper.voice.json 2>/dev/null || true
+launchctl unload /Library/LaunchDaemons/org.ipad2whisper.voiced.plist 2>/dev/null || true
+launchctl load -w /Library/LaunchDaemons/org.ipad2whisper.voiced.plist 2>/dev/null || true
+exit 0

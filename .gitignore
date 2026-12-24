@@ -1,0 +1,12 @@
+token.txt
+*.token
+*.key
+*.pem
+*.deb
+.theos/
+packages/
+obj/
+dashboard.html
+enviar-token.ps1
+enviar-token.bat
+subir-github.bat
