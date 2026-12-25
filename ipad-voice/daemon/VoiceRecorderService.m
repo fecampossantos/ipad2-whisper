@@ -81,11 +81,18 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     }
 
     AVAudioSession *session = [AVAudioSession sharedInstance];
-    NSError *err = nil;
-    [session setCategory:AVAudioSessionCategoryPlayAndRecord
-             withOptions:AVAudioSessionCategoryOptionMixWithOthers
-                   error:&err];
-    [session setActive:YES error:&err];
+    NSError *catErr = nil;
+    NSError *actErr = nil;
+    BOOL catOk = [session setCategory:AVAudioSessionCategoryRecord error:&catErr];
+    [session setMode:AVAudioSessionModeMeasurement error:nil];
+    BOOL actOk = [session setActive:YES error:&actErr];
+    if (session.isInputGainSettable && session.inputGain < 1.0f) {
+        [session setInputGain:1.0f error:nil];
+    }
+    NSLog(@"[ipadvoiced] audioSession catOk=%d (%@) actOk=%d (%@) perm=%lu inputAvail=%d gain=%.2f settable=%d route=%@ inputs=%@",
+          catOk, catErr, actOk, actErr, (unsigned long)session.recordPermission,
+          session.isInputAvailable, session.inputGain, session.isInputGainSettable,
+          session.currentRoute, session.availableInputs);
 
     [[NSFileManager defaultManager] removeItemAtPath:kTempWavPath error:nil];
 
@@ -99,6 +106,7 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     };
 
     NSURL *wavURL = [NSURL fileURLWithPath:kTempWavPath];
+    NSError *err = nil;
     self.recorder = [[AVAudioRecorder alloc] initWithURL:wavURL settings:audioSettings error:&err];
     if (!self.recorder || err) {
         [session setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
@@ -165,6 +173,21 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
             completion(resp, 400);
         }
         return;
+    }
+
+    if (wavData.length > 44) {
+        const int16_t *pcm = (const int16_t *)((const uint8_t *)wavData.bytes + 44);
+        NSUInteger count = (wavData.length - 44) / sizeof(int16_t);
+        int peak = 0;
+        double sumSq = 0.0;
+        for (NSUInteger i = 0; i < count; i++) {
+            int v = pcm[i] < 0 ? -pcm[i] : pcm[i];
+            if (v > peak) peak = v;
+            sumSq += (double)v * (double)v;
+        }
+        double rms = count > 0 ? sqrt(sumSq / (double)count) : 0.0;
+        NSLog(@"[ipadvoiced] recorded bytes=%lu samples=%lu peak=%d rms=%.2f",
+              (unsigned long)wavData.length, (unsigned long)count, peak, rms);
     }
 
     self.state = @"transcribing";
