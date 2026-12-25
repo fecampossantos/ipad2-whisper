@@ -84,7 +84,7 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     NSError *catErr = nil;
     NSError *actErr = nil;
     BOOL catOk = [session setCategory:AVAudioSessionCategoryRecord error:&catErr];
-    [session setMode:AVAudioSessionModeMeasurement error:nil];
+    [session setMode:AVAudioSessionModeDefault error:nil];
     BOOL actOk = [session setActive:YES error:&actErr];
     if (session.isInputGainSettable && session.inputGain < 1.0f) {
         [session setInputGain:1.0f error:nil];
