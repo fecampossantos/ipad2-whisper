@@ -1,24 +1,24 @@
 # ipad2-whisper
 
-Ditado por voz moderno para **iPad 2 e dispositivos iOS 9 (32-bit `armv7`)** usando **Faster-Whisper local** na sua própria rede.
+Modern voice dictation for **iPad 2 and legacy iOS 9 devices (32-bit `armv7`)** powered by a **local Faster-Whisper server** on your own network.
 
-Os servidores originais de Ditado/Siri do iOS 9 e as APIs antigas de voz de teclados como o Gboard foram desativados há anos, e o hardware de 2011 (Apple A5, 512 MB de RAM) não comporta modelos Whisper rodando localmente no aparelho. O **ipad2-whisper** resolve isso dividindo o trabalho em duas partes leves:
+Apple's legacy iOS 9 Dictation/Siri servers and third-party voice keyboard APIs (such as old Gboard versions) were shut down years ago, and 2011 hardware (Apple A5, 512 MB RAM) cannot run Whisper models on-device. **ipad2-whisper** solves this by splitting the work into two lightweight components:
 
-1. **`ipadvoiced` (LaunchDaemon Objective-C `armv7`):** roda em segundo plano no iPad escutando apenas em `127.0.0.1:8765`, captura áudio leve (WAV PCM 16 kHz, 16-bit, mono) sob acionamento do usuário (com corte de segurança configurável de 1 minuto) e envia para um container **Faster-Whisper (`speaches`)** na sua rede local.
-2. **`VoiceKey9` (Tweak MobileSubstrate):** adiciona um botão **`🎤 Ditado`** no teclado nativo do iOS 9, atalho de **segurar a barra de espaço por 0,6s**, integração com **Activator**, indicador visual flutuante (*"● Ouvindo..."* → *"Transcrevendo..."*) e inserção direta do texto transcrito onde o cursor estiver ativo (com cópia automática para o `UIPasteboard`).
+1. **`ipadvoiced` (Objective-C `armv7` LaunchDaemon):** runs in the background on the iPad listening strictly on `127.0.0.1:8765`, captures lightweight audio (16 kHz, 16-bit, mono PCM WAV) on explicit user trigger (with a configurable 60-second safety cutoff), and sends it to a **Faster-Whisper (`speaches`)** container on your local network.
+2. **`VoiceKey9` (MobileSubstrate Tweak):** adds a **`🎤 Dictate`** button to the native iOS 9 keyboard, a **0.6s spacebar long-press** shortcut, **Activator** integration, a floating status pill (*"● Listening..."* → *"Transcribing..."*), and direct text insertion at the active cursor (with automatic `UIPasteboard` fallback).
 
 ---
 
-## Arquitetura
+## Architecture
 
 ```text
 +-------------------------------------------------------------------+
 | iPad 2 / iOS 9.3.5 (armv7)                                        |
 |                                                                   |
 |  [VoiceKey9.dylib] (UIKit + SpringBoard)                          |
-|   - Botao "Ditado" no teclado / Segurar Barra de Espaco (0.6s)    |
-|   - Evento opcional no Activator                                  |
-|   - HUD visual no topo + insercao direta no cursor / Pasteboard   |
+|   - "Dictate" button on keyboard / Spacebar long-press (0.6s)     |
+|   - Optional Activator listener                                   |
+|   - Top HUD pill + direct cursor insertion / Pasteboard fallback  |
 |          |                                     ^                  |
 |          | POST http://127.0.0.1:8765/toggle   | Darwin Notify +  |
 |          v                                     | /tmp result      |
@@ -27,84 +27,84 @@ Os servidores originais de Ditado/Siri do iOS 9 e as APIs antigas de voz de tecl
                                   | POST /v1/audio/transcriptions
                                   v (multipart/form-data, LAN)
 +-------------------------------------------------------------------+
-| Servidor Local (Docker / Proxmox / Linux)                         |
-|  speaches (faster-whisper CPU int8) - porta 8000                  |
+| Local Server (Docker / Proxmox / Linux)                           |
+|  speaches (faster-whisper CPU int8) - port 8000                   |
 +-------------------------------------------------------------------+
 ```
 
 ---
 
-## Estrutura do Repositório
+## Repository Structure
 
 ```text
 ipad-voice/
-├── Makefile                 # Build Theos multi-target (armv7, iOS SDK 9.3)
-├── control                  # Metadados do pacote Debian (.deb)
-├── entitlements.plist       # Entitlement de microfone assinado via ldid
-├── VoiceKey9.plist          # Filtro MobileSubstrate (com.apple.UIKit)
-├── daemon/                  # Codigo-fonte Objective-C do daemon ipadvoiced
-├── tweak/                   # Codigo-fonte Logos/Objective-C do tweak VoiceKey9
-├── layout/                  # LaunchDaemon plist, postinst/prerm e JSON padrao
+├── Makefile                 # Multi-target Theos build (armv7, iOS SDK 9.3)
+├── control                  # Debian package metadata (.deb)
+├── entitlements.plist       # Microphone TCC entitlement signed via ldid
+├── VoiceKey9.plist          # MobileSubstrate filter (com.apple.UIKit)
+├── daemon/                  # Objective-C source for ipadvoiced
+├── tweak/                   # Logos/Objective-C source for VoiceKey9
+├── layout/                  # LaunchDaemon plist, postinst/prerm, and default JSON
 ├── scripts/
-│   ├── proxmox_whisper_setup.sh  # Sobe o container faster-whisper (speaches)
-│   └── build_on_linux.sh         # Instala Theos + SDK 9.3 e gera o .deb
-└── tests/                   # Suite de verificacao estrutural e contrato WAV/STT
+│   ├── proxmox_whisper_setup.sh  # Starts the faster-whisper (speaches) container
+│   └── build_on_linux.sh         # Installs Theos + SDK 9.3 and builds the .deb
+└── tests/                   # Structural verification and WAV/STT contract tests
 ```
 
 ---
 
-## Pré-requisitos
+## Prerequisites
 
-- **Dispositivo iOS:** iPad 2 (ou outro aparelho 32-bit `armv7` no iOS 9.x) com jailbreak, **MobileSubstrate (Cydia Substrate)** e **OpenSSH** instalados.
-- **Servidor na rede local:** máquina/VM/container Linux com Docker para rodar o `faster-whisper` (`speaches`).
-- **Ambiente de compilação:** qualquer Linux Debian/Ubuntu (VM, container LXC ou WSL no Windows) para rodar `build_on_linux.sh`.
+- **iOS Device:** Jailbroken iPad 2 (or other 32-bit `armv7` device on iOS 9.x) with **MobileSubstrate (Cydia Substrate)** and **OpenSSH** installed.
+- **Local Network Server:** Linux machine/VM/container with Docker to run `faster-whisper` (`speaches`).
+- **Build Environment:** Any Debian/Ubuntu Linux environment (VM, LXC container, or Windows WSL) to run `build_on_linux.sh`.
 
 ---
 
-## Passo a Passo
+## Setup Guide
 
-### 1. Subir o servidor Faster-Whisper na rede local
+### 1. Start the Faster-Whisper Server on Your LAN
 
-No seu servidor Linux com Docker:
+On your Linux server with Docker:
 
 ```bash
 bash ipad-voice/scripts/proxmox_whisper_setup.sh
 ```
 
-O script sobe o container `ghcr.io/speaches-ai/speaches:latest-cpu` na porta `8000`, baixa o modelo `Systran/faster-whisper-base` (`int8`) e exibe a URL final, por exemplo:
+The script starts `ghcr.io/speaches-ai/speaches:latest-cpu` on port `8000`, pre-downloads `Systran/faster-whisper-base` (`int8`), and prints the endpoint URL, e.g.:
 
 ```text
 http://192.168.1.10:8000/v1/audio/transcriptions
 ```
 
-### 2. Configurar o IP do servidor Whisper
+### 2. Configure Your Whisper Server IP & Language
 
-Edite o arquivo `ipad-voice/layout/var/mobile/Library/Preferences/org.ipad2whisper.voice.json` com o IP real do seu servidor Whisper:
+Edit `ipad-voice/layout/var/mobile/Library/Preferences/org.ipad2whisper.voice.json` with your Whisper server's IP and preferred language (`"en"`, `"pt"`, `"es"`, etc.):
 
 ```json
 {
   "stt_url": "http://192.168.1.10:8000/v1/audio/transcriptions",
   "model": "Systran/faster-whisper-base",
-  "language": "pt",
+  "language": "en",
   "max_record_seconds": 60
 }
 ```
 
-> Você também pode alterar esse JSON diretamente no iPad depois da instalação (`/var/mobile/Library/Preferences/org.ipad2whisper.voice.json`) — o daemon recarrega as configurações automaticamente a cada gravação.
+> You can also edit this JSON directly on the iPad after installation (`/var/mobile/Library/Preferences/org.ipad2whisper.voice.json`) — the daemon reloads it on every recording without needing a restart.
 
-### 3. Compilar o pacote `.deb` (`armv7`)
+### 3. Build the `.deb` Package (`armv7`)
 
-Em um ambiente Ubuntu/Debian ou WSL:
+On any Ubuntu/Debian or WSL environment:
 
 ```bash
 bash ipad-voice/scripts/build_on_linux.sh
 ```
 
-O script instala automaticamente o **Theos**, a toolchain **Clang 10 com suporte a `armv7`**, o **`iPhoneOS9.3.sdk`** e gera o pacote `.deb` em `ipad-voice/packages/`.
+The script automatically installs **Theos**, the **Clang 10 toolchain (`armv7`)**, and **`iPhoneOS9.3.sdk`**, then outputs the `.deb` package under `ipad-voice/packages/`.
 
-### 4. Instalar no iPad via SSH
+### 4. Install on the iPad via SSH
 
-Substitua `<IPAD_IP>` pelo endereço IP do seu iPad na rede Wi-Fi:
+Replace `<IPAD_IP>` with your iPad's Wi-Fi IP address:
 
 ```bash
 scp -O -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa \
@@ -116,34 +116,34 @@ ssh -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa \
 
 ---
 
-## Como Usar no iPad
+## Usage on the iPad
 
-1. Abra qualquer aplicativo com campo de texto (**Notas**, **Safari**, etc.) para abrir o teclado.
-2. Inicie a gravação de uma das três formas:
-   - Tocando no botão **`🎤 Ditado`** no canto superior direito do teclado;
-   - **Segurando a barra de espaço** por ~0,6 segundo;
-   - Usando qualquer gesto configurado em **Ajustes → Activator → Ditado por Voz (Whisper)**.
-3. Uma pílula vermelha **`● Ouvindo... (toque para concluir)`** aparecerá no topo da tela.
-4. Fale normalmente e toque na pílula (ou novamente em `🎤 Ditado`) para finalizar — o texto transcrito será digitado automaticamente onde está o cursor e também ficará copiado na Área de Transferência.
+1. Open any app with a text field (**Notes**, **Safari**, etc.) to bring up the keyboard.
+2. Start recording using any of the three triggers:
+   - Tap the **`🎤 Dictate`** button at the top-right corner of the keyboard;
+   - **Long-press the spacebar** for ~0.6 seconds;
+   - Trigger any gesture assigned in **Settings → Activator → Voice Dictation (Whisper)**.
+3. A red status pill **`● Listening... (tap to finish)`** will appear at the top of the screen.
+4. Speak normally, then tap the pill (or tap `🎤 Dictate` again) to stop — the transcribed text is inserted directly at the cursor and copied to the clipboard.
 
 ---
 
-## API HTTP Local (`127.0.0.1:8765`)
+## Local HTTP API (`127.0.0.1:8765`)
 
-O daemon `ipadvoiced` escuta exclusivamente em `127.0.0.1` (inacessível pela rede externa) e inclui cabeçalhos CORS para uso opcional por WebApps locais:
+`ipadvoiced` binds strictly to `127.0.0.1` (unreachable from the external network) and includes CORS headers for optional local WebApp integration:
 
-| Método | Rota | Descrição |
+| Method | Route | Description |
 | --- | --- | --- |
-| `GET` | `/status` | Retorna `state` (`idle`, `recording`, `transcribing`), `last_text` e `last_error`. |
-| `POST` | `/start` | Inicia gravação do microfone em WAV 16 kHz mono. |
-| `POST` | `/stop` | Para a gravação, envia ao Whisper e retorna `{"ok": true, "text": "..."}` (`?inject=1` também injeta no teclado ativo). |
-| `POST` | `/toggle?inject=1` | Alterna entre iniciar gravação e parar/injetar texto no cursor. |
+| `GET` | `/status` | Returns `state` (`idle`, `recording`, `transcribing`), `last_text`, and `last_error`. |
+| `POST` | `/start` | Starts microphone recording in 16 kHz mono PCM WAV. |
+| `POST` | `/stop` | Stops recording, sends audio to Whisper, and returns `{"ok": true, "text": "..."}` (`?inject=1` also inserts into the active keyboard). |
+| `POST` | `/toggle?inject=1` | Toggles between starting recording and stopping/inserting text at the cursor. |
 
 ---
 
-## Testes de Verificação do Pacote
+## Package Verification Tests
 
-Para validar formatação LF, balanceamento de blocos Objective-C, consistência das notificações Darwin e cabeçalhos WAV/multipart:
+To validate LF line endings, Objective-C brace balance, Darwin notification consistency, and WAV/multipart contracts:
 
 ```bash
 node ipad-voice/tests/verify_package.js
@@ -151,8 +151,8 @@ node ipad-voice/tests/verify_package.js
 
 ---
 
-## Privacidade e Segurança
+## Privacy & Security
 
-- **Apenas Loopback:** o socket HTTP faz `bind()` em `INADDR_LOOPBACK` (`127.0.0.1`), impedindo acionamento remoto pela rede Wi-Fi.
-- **100% sob demanda e visível:** a sessão `AVAudioSession` só fica ativa enquanto o banner vermelho **"● Ouvindo..."** está na tela e possui corte máximo automático (`max_record_seconds`, padrão `60` segundos).
-- **Zero captura de digitação:** o tweak não intercepta teclas digitadas pelo usuário; apenas chama `insertText:` quando uma transcrição de voz solicitada termina.
+- **Loopback Only:** the HTTP socket binds strictly to `INADDR_LOOPBACK` (`127.0.0.1`), preventing remote triggers over Wi-Fi.
+- **On-Demand & Visible:** `AVAudioSession` is only active while the red **"● Listening..."** banner is visible on screen and enforces an automatic safety cutoff (`max_record_seconds`, default `60` seconds).
+- **No Keystroke Logging:** the tweak never intercepts keystrokes typed by the user; it only calls `insertText:` when a user-requested voice transcription finishes.

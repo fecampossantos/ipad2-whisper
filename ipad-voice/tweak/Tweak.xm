@@ -38,7 +38,7 @@ static void TriggerLocalVoiceToggle(void) {
 }
 
 /* =========================================================================
- * Banner visual (HUD) e integracao Activator no SpringBoard
+ * Visual HUD banner and Activator listener in SpringBoard
  * ========================================================================= */
 @interface VoiceKeyHudController : NSObject
 @property (nonatomic, strong) UIWindow *hudWindow;
@@ -143,26 +143,26 @@ static void TriggerLocalVoiceToggle(void) {
 }
 
 - (NSString *)activator:(id)activator requiresLocalizedTitleForListenerName:(NSString *)listenerName {
-    return @"Ditado por Voz (Whisper)";
+    return @"Voice Dictation (Whisper)";
 }
 
 - (NSString *)activator:(id)activator requiresLocalizedDescriptionForListenerName:(NSString *)listenerName {
-    return @"Inicia ou finaliza o ditado por voz usando o microfone do iPad";
+    return @"Starts or stops voice dictation using the iPad microphone";
 }
 
 @end
 
 /* =========================================================================
- * Callbacks de notificacoes Darwin
+ * Darwin notification callbacks
  * ========================================================================= */
 static void OnRecordingStarted(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
-    [[VoiceKeyHudController sharedHud] showMessage:@"● Ouvindo... (toque para concluir)"
+    [[VoiceKeyHudController sharedHud] showMessage:@"● Listening... (tap to finish)"
                                         background:[UIColor colorWithRed:0.78 green:0.16 blue:0.18 alpha:0.95]
                                      autoHideAfter:0.0];
 }
 
 static void OnTranscribing(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
-    [[VoiceKeyHudController sharedHud] showMessage:@"Transcrevendo fala..."
+    [[VoiceKeyHudController sharedHud] showMessage:@"Transcribing speech..."
                                         background:[UIColor colorWithRed:0.13 green:0.35 blue:0.78 alpha:0.95]
                                      autoHideAfter:0.0];
 }
@@ -172,7 +172,7 @@ static void OnIdle(CFNotificationCenterRef center, void *observer, CFStringRef n
 }
 
 static void OnError(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef userInfo) {
-    [[VoiceKeyHudController sharedHud] showMessage:@"Falha ao transcrever audio"
+    [[VoiceKeyHudController sharedHud] showMessage:@"Failed to transcribe audio"
                                         background:[UIColor colorWithRed:0.45 green:0.14 blue:0.16 alpha:0.95]
                                      autoHideAfter:2.4];
 }
@@ -183,7 +183,7 @@ static void OnResultReadySpringBoard(CFNotificationCenterRef center, void *obser
         if (text.length > 0) {
             [UIPasteboard generalPasteboard].string = text;
         }
-        [[VoiceKeyHudController sharedHud] showMessage:@"✓ Ditado pronto (copiado)"
+        [[VoiceKeyHudController sharedHud] showMessage:@"✓ Dictation ready (copied)"
                                             background:[UIColor colorWithRed:0.09 green:0.48 blue:0.34 alpha:0.95]
                                          autoHideAfter:1.8];
     });
@@ -222,7 +222,7 @@ static void OnResultReadyApp(CFNotificationCenterRef center, void *observer, CFS
 }
 
 /* =========================================================================
- * Botao de Ditado e toque longo na barra de espaco no teclado do iOS 9
+ * Dictation button and spacebar long-press on the iOS 9 keyboard
  * ========================================================================= */
 %hook UIKeyboardLayoutStar
 
@@ -240,7 +240,7 @@ static void OnResultReadyApp(CFNotificationCenterRef center, void *observer, CFS
         micBtn.backgroundColor = [UIColor colorWithRed:0.12 green:0.15 blue:0.22 alpha:0.92];
         micBtn.layer.cornerRadius = 10.0;
         micBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13.0];
-        [micBtn setTitle:@"🎤 Ditado" forState:UIControlStateNormal];
+        [micBtn setTitle:@"🎤 Dictate" forState:UIControlStateNormal];
         [micBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
         [micBtn addTarget:self action:@selector(voiceKey9_handleMicButtonTap) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:micBtn];

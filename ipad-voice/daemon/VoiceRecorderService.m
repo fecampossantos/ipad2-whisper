@@ -43,7 +43,7 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     NSMutableDictionary *defaults = [@{
         @"stt_url": @"http://192.168.1.10:8000/v1/audio/transcriptions",
         @"model": @"Systran/faster-whisper-base",
-        @"language": @"pt",
+        @"language": @"en",
         @"max_record_seconds": @(60)
     } mutableCopy];
 
@@ -71,7 +71,7 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
         return @{ @"ok": @YES, @"state": @"recording", @"already_recording": @YES };
     }
     if ([self.state isEqualToString:@"transcribing"]) {
-        return @{ @"ok": @NO, @"state": @"transcribing", @"error": @"Aguardando transcricao anterior" };
+        return @{ @"ok": @NO, @"state": @"transcribing", @"error": @"Waiting for previous transcription" };
     }
 
     NSDictionary *cfg = [self loadConfiguration];
@@ -102,7 +102,7 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     self.recorder = [[AVAudioRecorder alloc] initWithURL:wavURL settings:audioSettings error:&err];
     if (!self.recorder || err) {
         [session setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
-        self.lastError = err.localizedDescription ?: @"Falha ao iniciar AVAudioRecorder";
+        self.lastError = err.localizedDescription ?: @"Failed to initialize AVAudioRecorder";
         notify_post("org.ipad2whisper.voice.error");
         return @{ @"ok": @NO, @"state": @"idle", @"error": self.lastError };
     }
@@ -112,7 +112,7 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     if (!started) {
         self.recorder = nil;
         [session setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
-        self.lastError = @"Microfone indisponivel";
+        self.lastError = @"Microphone unavailable";
         notify_post("org.ipad2whisper.voice.error");
         return @{ @"ok": @NO, @"state": @"idle", @"error": self.lastError };
     }
@@ -142,7 +142,7 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     self.cutoffTimer = nil;
 
     if (![self.state isEqualToString:@"recording"] || !self.recorder) {
-        NSDictionary *resp = @{ @"ok": @NO, @"state": self.state ?: @"idle", @"error": @"Nenhuma gravacao ativa" };
+        NSDictionary *resp = @{ @"ok": @NO, @"state": self.state ?: @"idle", @"error": @"No active recording" };
         if (completion) {
             completion(resp, 400);
         }
@@ -158,7 +158,7 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     NSData *wavData = [NSData dataWithContentsOfFile:kTempWavPath];
     if (!wavData || wavData.length < 1024) {
         self.state = @"idle";
-        self.lastError = @"Audio muito curto ou vazio";
+        self.lastError = @"Audio too short or empty";
         notify_post("org.ipad2whisper.voice.error");
         NSDictionary *resp = @{ @"ok": @NO, @"state": @"idle", @"error": self.lastError };
         if (completion) {
@@ -173,12 +173,12 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     NSDictionary *cfg = [self loadConfiguration];
     NSString *sttUrlStr = cfg[@"stt_url"] ?: @"http://192.168.1.10:8000/v1/audio/transcriptions";
     NSString *model = cfg[@"model"] ?: @"Systran/faster-whisper-base";
-    NSString *language = cfg[@"language"] ?: @"pt";
+    NSString *language = cfg[@"language"] ?: @"en";
 
     NSURL *url = [NSURL URLWithString:sttUrlStr];
     if (!url) {
         self.state = @"idle";
-        self.lastError = @"URL STT invalida";
+        self.lastError = @"Invalid STT URL";
         notify_post("org.ipad2whisper.voice.error");
         if (completion) {
             completion(@{ @"ok": @NO, @"state": @"idle", @"error": self.lastError }, 500);
@@ -231,7 +231,7 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
                   NSString *cleanText = [rawText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] ?: @"";
 
                   if (cleanText.length == 0) {
-                      self.lastError = @"Nenhuma fala detectada";
+                      self.lastError = @"No speech detected";
                       notify_post("org.ipad2whisper.voice.idle");
                       if (completion) {
                           completion(@{ @"ok": @NO, @"state": @"idle", @"error": self.lastError }, 200);
@@ -270,7 +270,7 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
         }
     } else {
         if (completion) {
-            completion(@{ @"ok": @NO, @"state": self.state ?: @"transcribing", @"error": @"Ocupado transcrevendo" }, 409);
+            completion(@{ @"ok": @NO, @"state": self.state ?: @"transcribing", @"error": @"Busy transcribing" }, 409);
         }
     }
 }

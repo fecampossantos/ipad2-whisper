@@ -8,11 +8,11 @@ int main(int argc, char *argv[]) {
 
         LocalHttpServer *server = [[LocalHttpServer alloc] init];
         if (![server startOnLoopbackPort:8765]) {
-            NSLog(@"[ipadvoiced] Falha ao iniciar em 127.0.0.1:8765");
+            NSLog(@"[ipadvoiced] Failed to bind on 127.0.0.1:8765");
             return 1;
         }
 
-        NSLog(@"[ipadvoiced] Escutando em 127.0.0.1:8765");
+        NSLog(@"[ipadvoiced] Listening on 127.0.0.1:8765");
         [[NSRunLoop mainRunLoop] run];
     }
     return 0;

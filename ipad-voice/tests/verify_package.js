@@ -5,31 +5,31 @@ const assert = require('assert');
 const ROOT = path.resolve(__dirname, '..');
 
 /**
- * Le um arquivo do projeto como Buffer binario.
- * @param {string} relPath - Caminho relativo a pasta ipad-voice.
- * @returns {Buffer} Conteudo bruto do arquivo.
+ * Reads a project file as a raw binary Buffer.
+ * @param {string} relPath - Path relative to the ipad-voice directory.
+ * @returns {Buffer} Raw file contents.
  */
 function readRaw(relPath) {
   return fs.readFileSync(path.join(ROOT, relPath));
 }
 
 /**
- * Verifica que um arquivo usa apenas quebras de linha LF (sem CR \r).
- * @param {string} relPath - Caminho relativo a pasta ipad-voice.
+ * Ensures a file uses LF line endings only (no CR \r).
+ * @param {string} relPath - Path relative to the ipad-voice directory.
  */
 function assertLfOnly(relPath) {
   const buf = readRaw(relPath);
   assert.strictEqual(
     buf.includes(0x0d),
     false,
-    `CRLF detectado em ${relPath} (quebraria build/dpkg no Linux/iOS)`
+    `CRLF detected in ${relPath} (would break Linux/iOS build or dpkg)`
   );
 }
 
 /**
- * Extrai todos os nomes de notificacoes Darwin com prefixo org.ipad2whisper.voice.
- * @param {string} sourceText - Codigo-fonte Objective-C / Logos.
- * @returns {string[]} Lista ordenada de notificacoes unicas.
+ * Extracts all unique Darwin notification names prefixed with org.ipad2whisper.voice.
+ * @param {string} sourceText - Objective-C / Logos source code.
+ * @returns {string[]} Sorted list of unique notification identifiers.
  */
 function extractDarwinNotifications(sourceText) {
   const matches = sourceText.match(/org\.ipad2whisper\.voice\.[a-z_]+/g) || [];
@@ -37,19 +37,19 @@ function extractDarwinNotifications(sourceText) {
 }
 
 /**
- * Valida que chaves { e } estao perfeitamente balanceadas num arquivo C/Obj-C.
- * @param {string} relPath - Caminho relativo do arquivo fonte.
+ * Validates that curly braces { and } are balanced in a C/Obj-C source file.
+ * @param {string} relPath - Relative path to the source file.
  */
 function assertBalancedBraces(relPath) {
   const text = readRaw(relPath).toString('utf8');
   const opens = (text.match(/\{/g) || []).length;
   const closes = (text.match(/\}/g) || []).length;
-  assert.strictEqual(opens, closes, `Chaves desbalanceadas em ${relPath}: ${opens} vs ${closes}`);
+  assert.strictEqual(opens, closes, `Unbalanced braces in ${relPath}: ${opens} vs ${closes}`);
 }
 
 /**
- * Constrói um cabecalho WAV PCM 16 kHz mono 16-bit identico ao gravado pelo AVAudioRecorder
- * e valida os offsets RIFF/WAVE/fmt/data exigidos pelo faster-whisper.
+ * Builds a 16 kHz mono 16-bit PCM WAV header matching AVAudioRecorder output
+ * and validates the RIFF/WAVE/fmt/data offsets expected by faster-whisper.
  */
 function verifyWavAndMultipartContract() {
   const sampleRate = 16000;
@@ -79,7 +79,7 @@ function verifyWavAndMultipartContract() {
 }
 
 /**
- * Executa toda a suite de verificacao estrutural e de contratos do pacote iPadVoice9.
+ * Runs the full structural and contract verification suite for the iPadVoice9 package.
  */
 function runAllChecks() {
   const lfTargets = [
@@ -114,9 +114,9 @@ function runAllChecks() {
   const tweakSrc = readRaw('tweak/Tweak.xm').toString('utf8');
 
   /**
-   * Filtra apenas notificacoes emitidas pelo daemon (ignorando o ID do listener Activator).
-   * @param {string} name - Nome do identificador.
-   * @returns {boolean} True se for notificacao Darwin do daemon.
+   * Filters only notifications posted by the daemon (excluding Activator listener ID and config filename).
+   * @param {string} name - Identifier name.
+   * @returns {boolean} True if it is a daemon Darwin notification.
    */
   function isDaemonNotification(name) {
     return name !== 'org.ipad2whisper.voice.toggle' && name !== 'org.ipad2whisper.voice.json';
@@ -128,13 +128,13 @@ function runAllChecks() {
   assert.deepStrictEqual(
     daemonEvents,
     tweakEvents,
-    `Mismatch de notificacoes Darwin: daemon=${daemonEvents} vs tweak=${tweakEvents}`
+    `Darwin notification mismatch: daemon=${daemonEvents} vs tweak=${tweakEvents}`
   );
 
   const prefs = JSON.parse(
     readRaw('layout/var/mobile/Library/Preferences/org.ipad2whisper.voice.json').toString('utf8')
   );
-  assert.strictEqual(prefs.language, 'pt');
+  assert.strictEqual(prefs.language, 'en');
   assert.strictEqual(prefs.max_record_seconds, 60);
   assert.ok(prefs.stt_url.includes('/v1/audio/transcriptions'));
 

@@ -1,50 +1,50 @@
 # iPadVoice9 (`ipadvoiced` + `VoiceKey9`)
 
-Ditado por voz em português para **iPad 2 (iOS 9.3.5 `armv7`)** usando **Faster-Whisper local no Proxmox**, sem depender dos servidores antigos desativados da Apple ou do Gboard.
+Local voice dictation for **iPad 2 (iOS 9.3.5 `armv7`)** using **Faster-Whisper on your LAN**, without relying on Apple's or Gboard's discontinued legacy cloud endpoints.
 
 ---
 
-## Como funciona
+## How It Works
 
-1. **`ipadvoiced` (`/usr/libexec/ipadvoiced`)**: LaunchDaemon leve em Objective-C que escuta localmente em `127.0.0.1:8765`, grava áudio WAV PCM mono 16 kHz sob demanda do usuário (com corte automático em 60s / 1 min) e envia para o container `speaches` (`faster-whisper`) no seu Proxmox.
-2. **`VoiceKey9.dylib`**: Tweak MobileSubstrate que adiciona:
-   - Botão **`🎤 Ditado`** no canto superior direito do teclado do iOS 9.
-   - Atalho de **segurar a barra de espaço por 0,6s** para iniciar/concluir a fala.
-   - Ação **`Ditado por Voz (Whisper)`** no **Activator** (*Ajustes → Activator*).
-   - Pílula visual no topo da tela (*"● Ouvindo... (toque para concluir)"* → *"Transcrevendo fala..."* → *"✓ Ditado pronto"*).
-   - Inserção direta do texto transcrito onde está o cursor (`UIKeyboardImpl`) + cópia automática no `Colar` (`UIPasteboard`).
+1. **`ipadvoiced` (`/usr/libexec/ipadvoiced`)**: Lightweight Objective-C LaunchDaemon listening locally on `127.0.0.1:8765`. Captures 16 kHz mono PCM WAV audio on demand (with a 60s / 1 min safety cutoff) and sends it to a `speaches` (`faster-whisper`) container on your server.
+2. **`VoiceKey9.dylib`**: MobileSubstrate tweak that adds:
+   - A **`🎤 Dictate`** button at the top-right of the iOS 9 keyboard.
+   - A **0.6s spacebar long-press** shortcut to start/finish dictation.
+   - A **`Voice Dictation (Whisper)`** listener in **Activator** (*Settings → Activator*).
+   - A floating status pill at the top of the screen (*"● Listening... (tap to finish)"* → *"Transcribing speech..."* → *"✓ Dictation ready"*).
+   - Direct text insertion at the active cursor (`UIKeyboardImpl`) + automatic clipboard copy (`UIPasteboard`).
 
 ---
 
-## Passo 1: Subir o Whisper Local no Proxmox
+## Step 1: Start Local Whisper on Your Server
 
-Em um container/VM Linux com Docker no seu Proxmox, rode:
+On a Linux container/VM with Docker:
 
 ```bash
 bash scripts/proxmox_whisper_setup.sh
 ```
 
-Anote o IP exibido ao final (ex.: `http://192.168.1.50:8000/v1/audio/transcriptions`).
+Note the printed URL at the end (e.g., `http://192.168.1.10:8000/v1/audio/transcriptions`).
 
-Se o IP do container Whisper for diferente de `192.168.1.10`, edite `layout/var/mobile/Library/Preferences/org.ipad2whisper.voice.json` antes de compilar (ou edite `/var/mobile/Library/Preferences/org.ipad2whisper.voice.json` direto no iPad depois — não precisa reiniciar o daemon).
+If your Whisper server IP is different from `192.168.1.10`, update `layout/var/mobile/Library/Preferences/org.ipad2whisper.voice.json` before building (or edit `/var/mobile/Library/Preferences/org.ipad2whisper.voice.json` directly on the iPad afterward — no daemon restart needed).
 
 ---
 
-## Passo 2: Compilar o pacote `.deb` (`armv7`)
+## Step 2: Build the `.deb` Package (`armv7`)
 
-Em qualquer Ubuntu/Debian (container no Proxmox ou WSL no Windows), copie a pasta `ipad-voice` e execute:
+On any Ubuntu/Debian environment (VM, LXC container, or Windows WSL), copy `ipad-voice` and run:
 
 ```bash
 bash scripts/build_on_linux.sh
 ```
 
-O script baixa automaticamente o **Theos**, a toolchain **Clang 10 (`armv7`)**, o **`iPhoneOS9.3.sdk`** e gera o arquivo `.deb` dentro de `ipad-voice/packages/`.
+The script automatically downloads **Theos**, the **Clang 10 (`armv7`)** toolchain, and **`iPhoneOS9.3.sdk`**, then outputs the `.deb` inside `ipad-voice/packages/`.
 
 ---
 
-## Passo 3: Instalar no iPad 2 via SSH
+## Step 3: Install on iPad 2 via SSH
 
-Do seu Windows PowerShell (usando a chave SSH configurada `~/.ssh/id_ed25519`):
+From your machine (using your configured SSH key `~/.ssh/id_ed25519`):
 
 ```powershell
 scp -O -i ~/.ssh/id_ed25519 -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa .\packages\org.ipad2whisper.voice_1.0.0_iphoneos-arm.deb root@<IPAD_IP>:/tmp/ipadvoice.deb
@@ -54,11 +54,11 @@ ssh -i ~/.ssh/id_ed25519 -o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorith
 
 ---
 
-## Teste rápido
+## Quick Test
 
-1. Teste o daemon pelo SSH no iPad:
+1. Check the daemon over SSH on the iPad:
    ```bash
    curl http://127.0.0.1:8765/status
    ```
-2. Abra o **Notas** ou **Safari** no iPad, clique num campo de texto e toque no botão **`🎤 Ditado`** no topo direito do teclado (ou segure a **barra de espaço** por 0,6s).
-3. Fale em português e toque na pílula vermelha no topo (ou em **`🎤 Ditado`** novamente) — o texto aparece digitado direto no cursor!
+2. Open **Notes** or **Safari** on the iPad, tap a text field, and tap **`🎤 Dictate`** at the top-right of the keyboard (or long-press the **spacebar** for 0.6s).
+3. Speak and tap the red pill at the top (or **`🎤 Dictate`** again) — the transcribed text is typed directly at the cursor!
