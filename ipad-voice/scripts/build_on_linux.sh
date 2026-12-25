@@ -35,7 +35,21 @@ if [ ! -x "${THEOS}/toolchain/linux/iphone/bin/clang" ]; then
   rm -rf "${TMP_TC}"
 fi
 
-if ! command -v ldid >/dev/null 2>&1 && [ ! -x "${THEOS}/toolchain/linux/iphone/bin/ldid" ]; then
+# Ensure libtinfo.so.5 is available for Clang 10 on modern Debian/Ubuntu (24.04+)
+if ! "${THEOS}/toolchain/linux/iphone/bin/clang" --version >/dev/null 2>&1; then
+  if [ ! -e "${THEOS}/toolchain/linux/iphone/lib/libtinfo.so.5" ]; then
+    TMP_DEB="$(mktemp -d)"
+    curl -fsSL "http://archive.ubuntu.com/ubuntu/pool/universe/n/ncurses/libtinfo5_6.3-2ubuntu0.1_amd64.deb" -o "${TMP_DEB}/libtinfo5.deb" || \
+      curl -fsSL "http://archive.ubuntu.com/ubuntu/pool/universe/n/ncurses/libtinfo5_6.3-2_amd64.deb" -o "${TMP_DEB}/libtinfo5.deb"
+    dpkg-deb -x "${TMP_DEB}/libtinfo5.deb" "${TMP_DEB}/out"
+    cp -a "${TMP_DEB}"/out/lib/x86_64-linux-gnu/libtinfo.so.5* "${THEOS}/toolchain/linux/iphone/lib/"
+    rm -rf "${TMP_DEB}"
+  fi
+fi
+export LD_LIBRARY_PATH="${THEOS}/toolchain/linux/iphone/lib:${LD_LIBRARY_PATH:-}"
+
+# Ensure ldid works on modern distros without OpenSSL 1.1 (libcrypto.so.1.1)
+if ! "${THEOS}/toolchain/linux/iphone/bin/ldid" >/dev/null 2>&1 && ! command -v ldid >/dev/null 2>&1; then
   echo "Downloading prebuilt ldid..."
   curl -fL "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64" \
     -o "${THEOS}/toolchain/linux/iphone/bin/ldid"
@@ -52,8 +66,14 @@ if [ ! -d "${THEOS}/sdks/iPhoneOS9.3.sdk" ]; then
   rm -rf "${TMP_SDK}"
 fi
 
+# Work around broken liblaunch.dylib re-export in theos/sdks iPhoneOS9.3.sdk
+if [ -f "${THEOS}/sdks/iPhoneOS9.3.sdk/usr/lib/libSystem.B.tbd" ]; then
+  sed -i 's|/usr/lib/system/liblaunch\.dylib, ||g' "${THEOS}/sdks/iPhoneOS9.3.sdk/usr/lib/libSystem.B.tbd"
+fi
+
 echo "[5/5] Building org.ipad2whisper.voice (armv7 / iOS 9.3.5)..."
 cd "${PROJECT_DIR}"
+chmod 0755 layout/DEBIAN/postinst layout/DEBIAN/prerm
 make clean
 make package FINALPACKAGE=1
 

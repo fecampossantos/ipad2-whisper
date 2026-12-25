@@ -134,7 +134,7 @@ function runAllChecks() {
   const prefs = JSON.parse(
     readRaw('layout/var/mobile/Library/Preferences/org.ipad2whisper.voice.json').toString('utf8')
   );
-  assert.strictEqual(prefs.language, 'en');
+  assert.ok(['auto', 'pt', 'en'].includes(prefs.language));
   assert.strictEqual(prefs.max_record_seconds, 60);
   assert.ok(prefs.stt_url.includes('/v1/audio/transcriptions'));
 

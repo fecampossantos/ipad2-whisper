@@ -79,13 +79,13 @@ http://192.168.1.10:8000/v1/audio/transcriptions
 
 ### 2. Configure Your Whisper Server IP & Language
 
-Edit `ipad-voice/layout/var/mobile/Library/Preferences/org.ipad2whisper.voice.json` with your Whisper server's IP and preferred language (`"en"`, `"pt"`, `"es"`, etc.):
+Edit `ipad-voice/layout/var/mobile/Library/Preferences/org.ipad2whisper.voice.json` with your Whisper server's IP and preferred language (`"auto"` for automatic detection across languages such as Portuguese and English, or `"pt"`, `"en"`, `"es"`, etc.):
 
 ```json
 {
-  "stt_url": "http://192.168.1.10:8000/v1/audio/transcriptions",
+  "stt_url": "http://192.168.1.151:8000/v1/audio/transcriptions",
   "model": "Systran/faster-whisper-base",
-  "language": "en",
+  "language": "auto",
   "max_record_seconds": 60
 }
 ```

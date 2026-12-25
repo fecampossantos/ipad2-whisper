@@ -41,9 +41,9 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
 
 - (NSDictionary *)loadConfiguration {
     NSMutableDictionary *defaults = [@{
-        @"stt_url": @"http://192.168.1.10:8000/v1/audio/transcriptions",
+        @"stt_url": @"http://192.168.1.151:8000/v1/audio/transcriptions",
         @"model": @"Systran/faster-whisper-base",
-        @"language": @"en",
+        @"language": @"auto",
         @"max_record_seconds": @(60)
     } mutableCopy];
 
@@ -171,9 +171,15 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     notify_post("org.ipad2whisper.voice.transcribing");
 
     NSDictionary *cfg = [self loadConfiguration];
-    NSString *sttUrlStr = cfg[@"stt_url"] ?: @"http://192.168.1.10:8000/v1/audio/transcriptions";
+    NSString *sttUrlStr = cfg[@"stt_url"] ?: @"http://192.168.1.151:8000/v1/audio/transcriptions";
     NSString *model = cfg[@"model"] ?: @"Systran/faster-whisper-base";
-    NSString *language = cfg[@"language"] ?: @"en";
+    NSString *language = @"auto";
+    if ([cfg[@"language"] isKindOfClass:[NSString class]]) {
+        language = [[cfg[@"language"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
+    }
+    if ([language isEqualToString:@"pt-br"] || [language isEqualToString:@"pt_br"]) {
+        language = @"pt";
+    }
 
     NSURL *url = [NSURL URLWithString:sttUrlStr];
     if (!url) {
@@ -189,7 +195,9 @@ static NSString *const kResultTextPath = @"/tmp/ipadvoice_result.txt";
     NSString *boundary = @"iPadVoiceBoundary935";
     NSMutableData *body = [NSMutableData data];
     [self appendFormField:@"model" value:model boundary:boundary toData:body];
-    [self appendFormField:@"language" value:language boundary:boundary toData:body];
+    if (language.length > 0 && ![language isEqualToString:@"auto"]) {
+        [self appendFormField:@"language" value:language boundary:boundary toData:body];
+    }
     [self appendFormField:@"response_format" value:@"json" boundary:boundary toData:body];
 
     [body appendData:[[NSString stringWithFormat:@"--%@\r\n", boundary] dataUsingEncoding:NSUTF8StringEncoding]];
